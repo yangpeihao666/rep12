@@ -81,9 +81,26 @@ public class TaskService {
         if (allDone) {
             order.put("status", "COMPLETED");
             mapper.updateInboundOrder(order);
-            outbox.publish("PUTAWAY_COMPLETED", R.of("inboundCode", R.str(order, "code"),
-                    "sourceType", R.str(order, "sourceType"),
-                    "sourceRef", R.str(order, "sourceRef")));
+            // 明细化：逐行 itemCode/batchNo/quantity/locationCode 供 ERP 逐行
+            // 校验记账（防双记：ERP 只记流水不增在库）
+            java.util.List<Map<String, Object>> lines = new java.util.ArrayList<>();
+            for (Map<String, Object> l : inboundService.linesOf(R.lng(order, "id"))) {
+                lines.add(R.of("itemCode", R.str(l, "skuCode"),
+                        "skuCode", R.str(l, "skuCode"), "skuName", R.str(l, "skuName"),
+                        "batchNo", R.str(l, "batchNo"),
+                        "quantity", String.valueOf(R.int0(l, "putawayQty")),
+                        "locationCode", R.str(l, "recommendedLocation"),
+                        "tempZone", R.str(l, "tempZone"),
+                        "expiryDate", R.str(l, "expiryDate")));
+            }
+            outbox.publish("PUTAWAY_COMPLETED", R.str(order, "code"),
+                    R.of("inboundCode", R.str(order, "code"),
+                            "putawayNo", R.str(order, "code"),
+                            "warehouseCode", R.str(order, "warehouseCode") != null
+                                    ? R.str(order, "warehouseCode") : "WH-CENTRAL",
+                            "sourceType", R.str(order, "sourceType"),
+                            "sourceRef", R.str(order, "sourceRef"),
+                            "items", lines, "lines", lines));
         }
     }
 

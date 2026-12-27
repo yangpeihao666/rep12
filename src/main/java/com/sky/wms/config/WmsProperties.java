@@ -32,12 +32,29 @@ public class WmsProperties {
     @Data public static class Kafka {
         /** 默认关：关时不装配消费者，Outbox 只落库不发送。 */
         private boolean enabled = false;
-        /** 出站 wms-events：PUTAWAY_COMPLETED/PICKING_COMPLETED/STOCKTAKE_DIFF/BATCH_FROZEN/COLLECTION_COMPLETED。 */
+        /** 出站 wms-events：PUTAWAY_COMPLETED/PICKING_COMPLETED/STOCKTAKE_DIFF/
+         *  BATCH_FROZEN/BATCH_UNFROZEN/COLLECTION_COMPLETED。 */
         private String wmsTopic = "wms-events";
-        /** 入站 inbound-events：ERP 采购到货 / MES 完工入库指令 -> 入库单。 */
+        /** 入站（八系统现有事件，不再用自创 inbound/outbound-events）：
+         *  ERP inventory-events 的 PURCHASE_RECEIVED、MES production-events 的
+         *  WORK_ORDER_COMPLETED 生成入库任务；订货 requisition-events 的
+         *  REQUISITION_APPROVED 生成出库波次指令；ERP supplier-events 的
+         *  ASN_CREATED 生成收货预告/预约。无关事件忽略不进异常。 */
+        private String inventoryTopic = "inventory-events";
+        private String productionTopic = "production-events";
+        private String requisitionTopic = "requisition-events";
+        private String supplierTopic = "supplier-events";
+        /** 旧入站 topic（兼容保留，不再订阅）。 */
         private String inboundTopic = "inbound-events";
-        /** 入站 outbound-events：订货出库指令 -> 出库单（待组波）。 */
         private String outboundTopic = "outbound-events";
+        /** Outbox 单批发布上限/死信阈值/退避基数与封顶（秒）。 */
+        private int outboxBatchSize = 100;
+        private int outboxMaxRetry = 8;
+        private long outboxBackoffBaseSeconds = 10L;
+        private long outboxBackoffCapSeconds = 600L;
+        /** 集成异常自动重试批量上限与最大自动重试次数。 */
+        private int exceptionRetryBatchSize = 50;
+        private int exceptionMaxAutoRetry = 5;
     }
     @Data public static class Ops {
         /** 单波订单上限（同线路+时段超限拆波）。 */
@@ -46,6 +63,8 @@ public class WmsProperties {
         private int expiryWarnDays = 7;
         /** 整箱拣货阈值（件）：达到走整箱任务，否则拆零。 */
         private int wholeCaseThreshold = 24;
+        /** 本仓编码（作业事件 warehouseCode，ERP 按仓库 code 映射）。 */
+        private String warehouseCode = "WH-CENTRAL";
     }
     @Data public static class AdminBootstrap {
         private String username;

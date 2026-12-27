@@ -12,6 +12,8 @@ public final class StateMachine {
     private static final Map<String, Map<String, Set<String>>> TABLE = new HashMap<>();
     static {
         // 入库：待收货 -> 已收货（质检） -> 上架中 -> 完成；越库直通单独终态
+        // ASN 收货预告/预约：PREORDER -> 待收货/直接收货
+        put("INBOUND", "PREORDER", "PENDING", "RECEIVED", "CANCELLED");
         put("INBOUND", "PENDING", "RECEIVED", "CANCELLED");
         put("INBOUND", "RECEIVED", "PUTAWAYING", "CROSS_DOCK", "COMPLETED");
         put("INBOUND", "PUTAWAYING", "COMPLETED");

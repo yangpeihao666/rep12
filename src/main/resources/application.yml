@@ -18,6 +18,8 @@ spring:
       group-id: sky-wms
       auto-offset-reset: earliest
       enable-auto-commit: false
+      # 必须 manual：消费者签名带 Acknowledgment，未配时注入 null 会 NPE
+      ack-mode: manual
     producer:
       acks: all
 mybatis:
@@ -43,15 +45,27 @@ sky:
     kafka:
       # 默认关：无 Kafka 也能启动演示（/api/integration/simulate 走同一处理链，Outbox 只落库）
       enabled: ${WMS_KAFKA_ENABLED:false}
-      # 出站 wms-events；入站消费 ERP 采购/MES 完工（inbound-events）与订货出库指令（outbound-events）
+      # 出站 wms-events；入站消费八系统现有事件：ERP inventory-events
+      # （PURCHASE_RECEIVED）、MES production-events（WORK_ORDER_COMPLETED）、
+      # 订货 requisition-events（REQUISITION_APPROVED）、ERP supplier-events
+      # （ASN_CREATED）；无关事件忽略不进异常
       wms-topic: ${WMS_KAFKA_WMS_TOPIC:wms-events}
-      inbound-topic: ${WMS_KAFKA_INBOUND_TOPIC:inbound-events}
-      outbound-topic: ${WMS_KAFKA_OUTBOUND_TOPIC:outbound-events}
+      inventory-topic: ${WMS_KAFKA_INVENTORY_TOPIC:inventory-events}
+      production-topic: ${WMS_KAFKA_PRODUCTION_TOPIC:production-events}
+      requisition-topic: ${WMS_KAFKA_REQUISITION_TOPIC:requisition-events}
+      supplier-topic: ${WMS_KAFKA_SUPPLIER_TOPIC:supplier-events}
+      outbox-batch-size: ${WMS_OUTBOX_BATCH_SIZE:100}
+      outbox-max-retry: ${WMS_OUTBOX_MAX_RETRY:8}
+      outbox-backoff-base-seconds: ${WMS_OUTBOX_BACKOFF_BASE_SECONDS:10}
+      outbox-backoff-cap-seconds: ${WMS_OUTBOX_BACKOFF_CAP_SECONDS:600}
+      exception-retry-batch-size: ${WMS_EXCEPTION_RETRY_BATCH_SIZE:50}
+      exception-max-auto-retry: ${WMS_EXCEPTION_MAX_AUTO_RETRY:5}
     ops:
       # 波次单波订单上限（按门店线路+时段组波，超限拆波）；效期预警提前天数；整箱拣货阈值（件）
       wave-max-orders: ${WMS_WAVE_MAX_ORDERS:10}
       expiry-warn-days: ${WMS_EXPIRY_WARN_DAYS:7}
       whole-case-threshold: ${WMS_WHOLE_CASE_THRESHOLD:24}
+      warehouse-code: ${WMS_WAREHOUSE_CODE:WH-CENTRAL}
     admin-bootstrap:
       # 首次启动初始化管理员：仅库中无 warehouse-admin 且两变量都设置时创建
       username: ${WMS_ADMIN_USERNAME:}

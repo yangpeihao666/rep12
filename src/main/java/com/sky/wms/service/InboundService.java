@@ -52,7 +52,12 @@ public class InboundService {
                 "sourceType", R.str(input, "sourceType") != null ? R.str(input, "sourceType") : "MANUAL",
                 "sourceRef", R.str(input, "sourceRef"),
                 "supplier", R.str(input, "supplier"),
-                "status", "PENDING",
+                "supplierCode", R.str(input, "supplierCode"),
+                "poNumber", R.str(input, "poNumber"),
+                "expectedArrivalDate", R.str(input, "expectedArrivalDate"),
+                "warehouseCode", R.str(input, "warehouseCode"),
+                // ASN 预告单 status=PREORDER（收货预约），其余待收货 PENDING
+                "status", R.str(input, "status") != null ? R.str(input, "status") : "PENDING",
                 "crossDock", R.bool(input, "crossDock") ? 1 : 0,
                 "createdAt", ServiceSupport.now(), "receivedAt", null);
         mapper.insertInboundOrder(order);
@@ -107,8 +112,29 @@ public class InboundService {
         if (R.int0(order, "crossDock") == 1) {
             order.put("status", "CROSS_DOCK");
             mapper.updateInboundOrder(order);
-            outbox.publish("COLLECTION_COMPLETED", R.of("inboundCode", R.str(order, "code"),
-                    "crossDock", true, "sourceRef", R.str(order, "sourceRef")));
+            // 集货完成供 TMS 建单：顶层 storeCode/配送单关联键（sourceRef），
+            // 越库单门店未知时 storeCode 可空，TMS 以 sourceRef 对单
+            java.util.List<Map<String, Object>> collectionLines = new java.util.ArrayList<>();
+            int totalQty = 0;
+            java.util.Set<String> zones = new java.util.LinkedHashSet<>();
+            for (Map<String, Object> line : linesOf(id)) {
+                totalQty += R.int0(line, "receivedQty");
+                zones.add(R.str(line, "tempZone"));
+                collectionLines.add(R.of("itemCode", R.str(line, "skuCode"),
+                        "skuCode", R.str(line, "skuCode"), "skuName", R.str(line, "skuName"),
+                        "batchNo", R.str(line, "batchNo"),
+                        "quantity", String.valueOf(R.int0(line, "receivedQty")),
+                        "tempZone", R.str(line, "tempZone")));
+            }
+            outbox.publish("COLLECTION_COMPLETED", R.str(order, "sourceRef"),
+                    R.of("inboundCode", R.str(order, "code"),
+                            "collectionCode", R.str(order, "code"),
+                            "crossDock", true, "sourceRef", R.str(order, "sourceRef"),
+                            "storeCode", R.str(order, "storeCode"),
+                            "deliveryDate", java.time.LocalDate.now().toString(),
+                            "totalQty", String.valueOf(totalQty),
+                            "zones", new java.util.ArrayList<>(zones),
+                            "lines", collectionLines));
         } else {
             order.put("status", "RECEIVED");
             mapper.updateInboundOrder(order);

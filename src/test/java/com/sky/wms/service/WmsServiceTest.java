@@ -135,11 +135,11 @@ class WmsServiceTest {
         Map<String, Object> second = integration.simulate(input);
         assertEquals("DUPLICATE", R.str(second, "status")); // eventId 幂等
         assertEquals(before + 1, mapper.listInboundOrder().size());
-        // 不支持的事件进异常队列，可查可重试（仍失败则新异常）
-        Map<String, Object> bad = integration.simulate(R.of("topic", "inbound-events",
+        // 无关事件只登记 IGNORED，不进异常队列（八系统联动口径）
+        Map<String, Object> bad = integration.simulate(R.of("topic", "inventory-events",
                 "eventType", "UNKNOWN_EVENT", "payload", R.of("eventId", "EVT-2")));
-        assertEquals("EXCEPTION", R.str(bad, "status"));
-        assertEquals(1, integration.exceptions().size());
+        assertEquals("IGNORED", R.str(bad, "status"));
+        assertEquals(0, integration.exceptions().size());
     }
 
     @Test

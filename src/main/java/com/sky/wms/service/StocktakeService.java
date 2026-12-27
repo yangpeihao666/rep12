@@ -119,7 +119,9 @@ public class StocktakeService {
                 }
             }
             diffs.add(R.of("locationCode", R.str(l, "locationCode"),
-                    "skuCode", R.str(l, "skuCode"), "bookQty", R.int0(l, "bookQty"),
+                    "itemCode", R.str(l, "skuCode"), "skuCode", R.str(l, "skuCode"),
+                    "batchNo", R.str(l, "batchNo"),
+                    "bookQty", R.int0(l, "bookQty"),
                     "countedQty", R.int0(l, "countedQty"), "diffQty", diff));
         }
         stocktake.put("status", "APPROVED");
@@ -127,8 +129,13 @@ public class StocktakeService {
         stocktake.put("approvedAt", ServiceSupport.now());
         mapper.updateStocktake(stocktake);
         if (!diffs.isEmpty()) {
-            outbox.publish("STOCKTAKE_DIFF", R.of("stocktakeCode", R.str(stocktake, "code"),
-                    "type", R.str(stocktake, "type"), "diffs", diffs));
+            outbox.publish("STOCKTAKE_DIFF", R.str(stocktake, "code"),
+                    R.of("stocktakeCode", R.str(stocktake, "code"),
+                            "stocktakeNo", R.str(stocktake, "code"),
+                            "warehouseCode", "WH-CENTRAL",
+                            "approvalStatus", "APPROVED",
+                            "type", R.str(stocktake, "type"),
+                            "diffs", diffs, "items", diffs, "lines", diffs));
         }
         return withLines(stocktake);
     }

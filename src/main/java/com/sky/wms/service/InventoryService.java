@@ -76,13 +76,12 @@ public class InventoryService {
         }
         stock.put("frozenQty", R.int0(stock, "frozenQty") + qty);
         mapper.updateStock(stock);
-        outbox.publish("BATCH_FROZEN", R.of("skuCode", R.str(stock, "skuCode"),
-                "batchNo", R.str(stock, "batchNo"), "locationCode", R.str(stock, "locationCode"),
-                "frozenQty", qty, "reason", R.str(input, "reason")));
+        outbox.publish("BATCH_FROZEN", batchAggregate(stock),
+                batchPayload(stock, qty, "frozenQty", R.str(input, "reason")));
         return stock;
     }
 
-    /** 解冻：frozenQty 减少（不低于 0）。 */
+    /** 解冻：frozenQty 减少（不低于 0），发 BATCH_UNFROZEN 供 ERP 回可用量。 */
     public Map<String, Object> unfreeze(Map<String, Object> input) {
         Map<String, Object> stock = locate(input);
         int qty = ServiceSupport.qtyOf(input, "qty", R.int0(stock, "frozenQty"));
@@ -91,7 +90,30 @@ public class InventoryService {
         }
         stock.put("frozenQty", R.int0(stock, "frozenQty") - qty);
         mapper.updateStock(stock);
+        outbox.publish("BATCH_UNFROZEN", batchAggregate(stock),
+                batchPayload(stock, qty, "unfrozenQty", R.str(input, "reason")));
         return stock;
+    }
+
+    private static String batchAggregate(Map<String, Object> stock) {
+        return R.str(stock, "skuCode") + ":" + R.str(stock, "batchNo");
+    }
+
+    /** 冻结/解冻明细 payload：顶层单行字段 + lines 行级明细（ERP 逐行校验）。 */
+    private static Map<String, Object> batchPayload(Map<String, Object> stock, int qty,
+                                                    String qtyKey, String reason) {
+        Map<String, Object> line = R.of("itemCode", R.str(stock, "skuCode"),
+                "skuCode", R.str(stock, "skuCode"), "skuName", R.str(stock, "skuName"),
+                "batchNo", R.str(stock, "batchNo"),
+                "quantity", String.valueOf(qty), qtyKey, qty,
+                "locationCode", R.str(stock, "locationCode"),
+                "tempZone", R.str(stock, "tempZone"), "reason", reason);
+        return R.of("warehouseCode", "WH-CENTRAL",
+                "itemCode", R.str(stock, "skuCode"), "skuCode", R.str(stock, "skuCode"),
+                "batchNo", R.str(stock, "batchNo"), "locationCode", R.str(stock, "locationCode"),
+                "quantity", String.valueOf(qty), qtyKey, qty, "reason", reason,
+                "items", java.util.Collections.singletonList(line),
+                "lines", java.util.Collections.singletonList(line));
     }
 
     private Map<String, Object> locate(Map<String, Object> input) {

@@ -189,11 +189,61 @@ public class WaveService {
         wave.put("status", "COMPLETED");
         wave.put("completedAt", ServiceSupport.now());
         mapper.updateWave(wave);
-        outbox.publish("PICKING_COMPLETED", R.of("waveCode", R.str(wave, "code"),
-                "routeCode", R.str(wave, "routeCode"), "orderCount", orders.size()));
-        outbox.publish("COLLECTION_COMPLETED", R.of("waveCode", R.str(wave, "code"),
-                "routeCode", R.str(wave, "routeCode"), "timeSlot", R.str(wave, "timeSlot"),
-                "labels", labels, "operator", CurrentUser.get().getUsername()));
+        // 拣货明细化：已完成拣货任务逐行（物料/批次/数量/库位）供 ERP 逐行
+        // 校验补预留（防双记：出库记账仍在 ERP 发货/门店收货确认）
+        List<Map<String, Object>> pickLines = new ArrayList<>();
+        for (Map<String, Object> t : mapper.listTask()) {
+            if ("PICK".equals(R.str(t, "type")) && lineIds.contains(R.lng(t, "refId"))
+                    && "DONE".equals(R.str(t, "status")) && R.int0(t, "doneQty") > 0) {
+                pickLines.add(R.of("itemCode", R.str(t, "skuCode"),
+                        "skuCode", R.str(t, "skuCode"), "skuName", R.str(t, "skuName"),
+                        "batchNo", R.str(t, "batchNo"),
+                        "quantity", String.valueOf(R.int0(t, "doneQty")),
+                        "locationCode", R.str(t, "fromLocation")));
+            }
+        }
+        outbox.publish("PICKING_COMPLETED", R.str(wave, "code"),
+                R.of("waveCode", R.str(wave, "code"), "waveNo", R.str(wave, "code"),
+                        "warehouseCode", properties.getOps().getWarehouseCode(),
+                        "routeCode", R.str(wave, "routeCode"), "orderCount", orders.size(),
+                        "items", pickLines, "lines", pickLines));
+        // 集货完成按出库单逐单发：payload 顶层带 storeCode 与配送单关联键
+        // （sourceRef/requisitionNumber/outboundCode），TMS 据此建配送单
+        for (Map<String, Object> order : orders) {
+            List<Map<String, Object>> orderLines = new ArrayList<>();
+            int totalQty = 0;
+            Set<String> zones = new LinkedHashSet<>();
+            for (Map<String, Object> l : linesOf(R.lng(order, "id"))) {
+                int picked = R.int0(l, "pickedQty");
+                totalQty += picked;
+                zones.add(R.str(l, "tempZone"));
+                orderLines.add(R.of("itemCode", R.str(l, "skuCode"),
+                        "skuCode", R.str(l, "skuCode"), "skuName", R.str(l, "skuName"),
+                        "quantity", String.valueOf(picked),
+                        "tempZone", R.str(l, "tempZone")));
+            }
+            String sourceRef = R.str(order, "sourceRef") != null
+                    ? R.str(order, "sourceRef") : R.str(order, "code");
+            outbox.publish("COLLECTION_COMPLETED", sourceRef,
+                    R.of("waveCode", R.str(wave, "code"),
+                            "collectionCode", R.str(order, "code"),
+                            "outboundCode", R.str(order, "code"),
+                            "storeCode", R.str(order, "storeCode"),
+                            "storeName", R.str(order, "storeName"),
+                            "sourceRef", sourceRef,
+                            "requisitionNumber", R.str(order, "requisitionNumber"),
+                            "deliveryDate", R.str(order, "deliveryDate") != null
+                                    ? R.str(order, "deliveryDate")
+                                    : LocalDate.now().toString(),
+                            "routeCode", R.str(wave, "routeCode"),
+                            "timeSlot", R.str(wave, "timeSlot"),
+                            "totalQty", String.valueOf(totalQty),
+                            "totalWeightKg", input == null ? null
+                                    : String.valueOf(input.get("weightKg")),
+                            "zones", new ArrayList<>(zones),
+                            "labels", labels, "lines", orderLines,
+                            "operator", CurrentUser.get().getUsername()));
+        }
         Map<String, Object> view = withOrders(wave);
         view.put("labels", labels);
         return view;
@@ -229,6 +279,9 @@ public class WaveService {
                 "storeName", R.str(input, "storeName"),
                 "routeCode", R.str(input, "routeCode") != null ? R.str(input, "routeCode") : "R1",
                 "timeSlot", R.str(input, "timeSlot") != null ? R.str(input, "timeSlot") : "06:00",
+                "sourceRef", R.str(input, "sourceRef"),
+                "requisitionNumber", R.str(input, "requisitionNumber"),
+                "deliveryDate", R.str(input, "deliveryDate"),
                 "status", "PENDING", "waveId", null, "createdAt", ServiceSupport.now(),
                 "packedAt", null, "handedOverAt", null);
         mapper.insertOutboundOrder(order);

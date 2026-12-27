@@ -57,11 +57,11 @@ public interface WmsMapper {
     int deleteStock(@Param("id") long id);
 
 
-    @Select("SELECT id AS \"id\", code AS \"code\", source_type AS \"sourceType\", source_ref AS \"sourceRef\", supplier AS \"supplier\", status AS \"status\", cross_dock AS \"crossDock\", created_at AS \"createdAt\", received_at AS \"receivedAt\" FROM wms_inbound_order ORDER BY id")
+    @Select("SELECT id AS \"id\", code AS \"code\", source_type AS \"sourceType\", source_ref AS \"sourceRef\", supplier AS \"supplier\", supplier_code AS \"supplierCode\", po_number AS \"poNumber\", expected_arrival_date AS \"expectedArrivalDate\", warehouse_code AS \"warehouseCode\", status AS \"status\", cross_dock AS \"crossDock\", created_at AS \"createdAt\", received_at AS \"receivedAt\" FROM wms_inbound_order ORDER BY id")
     List<Map<String, Object>> listInboundOrder();
-    @Insert("INSERT INTO wms_inbound_order (id, code, source_type, source_ref, supplier, status, cross_dock, created_at, received_at) VALUES (#{m.id}, #{m.code}, #{m.sourceType}, #{m.sourceRef}, #{m.supplier}, #{m.status}, #{m.crossDock}, #{m.createdAt}, #{m.receivedAt})")
+    @Insert("INSERT INTO wms_inbound_order (id, code, source_type, source_ref, supplier, supplier_code, po_number, expected_arrival_date, warehouse_code, status, cross_dock, created_at, received_at) VALUES (#{m.id}, #{m.code}, #{m.sourceType}, #{m.sourceRef}, #{m.supplier}, #{m.supplierCode}, #{m.poNumber}, #{m.expectedArrivalDate}, #{m.warehouseCode}, #{m.status}, #{m.crossDock}, #{m.createdAt}, #{m.receivedAt})")
     int insertInboundOrder(@Param("m") Map<String, Object> m);
-    @Update("UPDATE wms_inbound_order SET code=#{m.code}, source_type=#{m.sourceType}, source_ref=#{m.sourceRef}, supplier=#{m.supplier}, status=#{m.status}, cross_dock=#{m.crossDock}, created_at=#{m.createdAt}, received_at=#{m.receivedAt} WHERE id=#{m.id}")
+    @Update("UPDATE wms_inbound_order SET code=#{m.code}, source_type=#{m.sourceType}, source_ref=#{m.sourceRef}, supplier=#{m.supplier}, supplier_code=#{m.supplierCode}, po_number=#{m.poNumber}, expected_arrival_date=#{m.expectedArrivalDate}, warehouse_code=#{m.warehouseCode}, status=#{m.status}, cross_dock=#{m.crossDock}, created_at=#{m.createdAt}, received_at=#{m.receivedAt} WHERE id=#{m.id}")
     int updateInboundOrder(@Param("m") Map<String, Object> m);
     @Delete("DELETE FROM wms_inbound_order WHERE id=#{id}")
     int deleteInboundOrder(@Param("id") long id);
@@ -77,11 +77,11 @@ public interface WmsMapper {
     int deleteInboundLine(@Param("id") long id);
 
 
-    @Select("SELECT id AS \"id\", code AS \"code\", store_code AS \"storeCode\", store_name AS \"storeName\", route_code AS \"routeCode\", time_slot AS \"timeSlot\", status AS \"status\", wave_id AS \"waveId\", created_at AS \"createdAt\", packed_at AS \"packedAt\", handed_over_at AS \"handedOverAt\" FROM wms_outbound_order ORDER BY id")
+    @Select("SELECT id AS \"id\", code AS \"code\", store_code AS \"storeCode\", store_name AS \"storeName\", route_code AS \"routeCode\", time_slot AS \"timeSlot\", source_ref AS \"sourceRef\", requisition_number AS \"requisitionNumber\", delivery_date AS \"deliveryDate\", status AS \"status\", wave_id AS \"waveId\", created_at AS \"createdAt\", packed_at AS \"packedAt\", handed_over_at AS \"handedOverAt\" FROM wms_outbound_order ORDER BY id")
     List<Map<String, Object>> listOutboundOrder();
-    @Insert("INSERT INTO wms_outbound_order (id, code, store_code, store_name, route_code, time_slot, status, wave_id, created_at, packed_at, handed_over_at) VALUES (#{m.id}, #{m.code}, #{m.storeCode}, #{m.storeName}, #{m.routeCode}, #{m.timeSlot}, #{m.status}, #{m.waveId}, #{m.createdAt}, #{m.packedAt}, #{m.handedOverAt})")
+    @Insert("INSERT INTO wms_outbound_order (id, code, store_code, store_name, route_code, time_slot, source_ref, requisition_number, delivery_date, status, wave_id, created_at, packed_at, handed_over_at) VALUES (#{m.id}, #{m.code}, #{m.storeCode}, #{m.storeName}, #{m.routeCode}, #{m.timeSlot}, #{m.sourceRef}, #{m.requisitionNumber}, #{m.deliveryDate}, #{m.status}, #{m.waveId}, #{m.createdAt}, #{m.packedAt}, #{m.handedOverAt})")
     int insertOutboundOrder(@Param("m") Map<String, Object> m);
-    @Update("UPDATE wms_outbound_order SET code=#{m.code}, store_code=#{m.storeCode}, store_name=#{m.storeName}, route_code=#{m.routeCode}, time_slot=#{m.timeSlot}, status=#{m.status}, wave_id=#{m.waveId}, created_at=#{m.createdAt}, packed_at=#{m.packedAt}, handed_over_at=#{m.handedOverAt} WHERE id=#{m.id}")
+    @Update("UPDATE wms_outbound_order SET code=#{m.code}, store_code=#{m.storeCode}, store_name=#{m.storeName}, route_code=#{m.routeCode}, time_slot=#{m.timeSlot}, source_ref=#{m.sourceRef}, requisition_number=#{m.requisitionNumber}, delivery_date=#{m.deliveryDate}, status=#{m.status}, wave_id=#{m.waveId}, created_at=#{m.createdAt}, packed_at=#{m.packedAt}, handed_over_at=#{m.handedOverAt} WHERE id=#{m.id}")
     int updateOutboundOrder(@Param("m") Map<String, Object> m);
     @Delete("DELETE FROM wms_outbound_order WHERE id=#{id}")
     int deleteOutboundOrder(@Param("id") long id);
@@ -137,31 +137,31 @@ public interface WmsMapper {
     int deleteStocktakeLine(@Param("id") long id);
 
 
-    @Select("SELECT id AS \"id\", event_id AS \"eventId\", topic AS \"topic\", event_type AS \"eventType\", payload AS \"payload\", status AS \"status\", retry_count AS \"retryCount\", created_at AS \"createdAt\", sent_at AS \"sentAt\" FROM wms_outbox ORDER BY id")
+    @Select("SELECT id AS \"id\", event_id AS \"eventId\", topic AS \"topic\", event_type AS \"eventType\", aggregate_id AS \"aggregateId\", aggregate_version AS \"aggregateVersion\", payload AS \"payload\", status AS \"status\", retry_count AS \"retryCount\", next_retry_at AS \"nextRetryAt\", last_error AS \"lastError\", created_at AS \"createdAt\", sent_at AS \"sentAt\" FROM wms_outbox ORDER BY id")
     List<Map<String, Object>> listOutbox();
-    @Insert("INSERT INTO wms_outbox (id, event_id, topic, event_type, payload, status, retry_count, created_at, sent_at) VALUES (#{m.id}, #{m.eventId}, #{m.topic}, #{m.eventType}, #{m.payload}, #{m.status}, #{m.retryCount}, #{m.createdAt}, #{m.sentAt})")
+    @Insert("INSERT INTO wms_outbox (id, event_id, topic, event_type, aggregate_id, aggregate_version, payload, status, retry_count, next_retry_at, last_error, created_at, sent_at) VALUES (#{m.id}, #{m.eventId}, #{m.topic}, #{m.eventType}, #{m.aggregateId}, #{m.aggregateVersion}, #{m.payload}, #{m.status}, #{m.retryCount}, #{m.nextRetryAt}, #{m.lastError}, #{m.createdAt}, #{m.sentAt})")
     int insertOutbox(@Param("m") Map<String, Object> m);
-    @Update("UPDATE wms_outbox SET event_id=#{m.eventId}, topic=#{m.topic}, event_type=#{m.eventType}, payload=#{m.payload}, status=#{m.status}, retry_count=#{m.retryCount}, created_at=#{m.createdAt}, sent_at=#{m.sentAt} WHERE id=#{m.id}")
+    @Update("UPDATE wms_outbox SET event_id=#{m.eventId}, topic=#{m.topic}, event_type=#{m.eventType}, aggregate_id=#{m.aggregateId}, aggregate_version=#{m.aggregateVersion}, payload=#{m.payload}, status=#{m.status}, retry_count=#{m.retryCount}, next_retry_at=#{m.nextRetryAt}, last_error=#{m.lastError}, created_at=#{m.createdAt}, sent_at=#{m.sentAt} WHERE id=#{m.id}")
     int updateOutbox(@Param("m") Map<String, Object> m);
     @Delete("DELETE FROM wms_outbox WHERE id=#{id}")
     int deleteOutbox(@Param("id") long id);
 
 
-    @Select("SELECT id AS \"id\", event_id AS \"eventId\", topic AS \"topic\", event_type AS \"eventType\", processed_at AS \"processedAt\" FROM wms_processed_event ORDER BY id")
+    @Select("SELECT id AS \"id\", event_id AS \"eventId\", topic AS \"topic\", event_type AS \"eventType\", aggregate_id AS \"aggregateId\", status AS \"status\", payload AS \"payload\", processed_at AS \"processedAt\" FROM wms_processed_event ORDER BY id")
     List<Map<String, Object>> listProcessedEvent();
-    @Insert("INSERT INTO wms_processed_event (id, event_id, topic, event_type, processed_at) VALUES (#{m.id}, #{m.eventId}, #{m.topic}, #{m.eventType}, #{m.processedAt})")
+    @Insert("INSERT INTO wms_processed_event (id, event_id, topic, event_type, aggregate_id, status, payload, processed_at) VALUES (#{m.id}, #{m.eventId}, #{m.topic}, #{m.eventType}, #{m.aggregateId}, #{m.status}, #{m.payload}, #{m.processedAt})")
     int insertProcessedEvent(@Param("m") Map<String, Object> m);
-    @Update("UPDATE wms_processed_event SET event_id=#{m.eventId}, topic=#{m.topic}, event_type=#{m.eventType}, processed_at=#{m.processedAt} WHERE id=#{m.id}")
+    @Update("UPDATE wms_processed_event SET event_id=#{m.eventId}, topic=#{m.topic}, event_type=#{m.eventType}, aggregate_id=#{m.aggregateId}, status=#{m.status}, payload=#{m.payload}, processed_at=#{m.processedAt} WHERE id=#{m.id}")
     int updateProcessedEvent(@Param("m") Map<String, Object> m);
     @Delete("DELETE FROM wms_processed_event WHERE id=#{id}")
     int deleteProcessedEvent(@Param("id") long id);
 
 
-    @Select("SELECT id AS \"id\", event_id AS \"eventId\", topic AS \"topic\", event_type AS \"eventType\", payload AS \"payload\", error AS \"error\", status AS \"status\", retry_count AS \"retryCount\", created_at AS \"createdAt\" FROM wms_exception_queue ORDER BY id")
+    @Select("SELECT id AS \"id\", event_id AS \"eventId\", topic AS \"topic\", event_type AS \"eventType\", payload AS \"payload\", error AS \"error\", status AS \"status\", retry_count AS \"retryCount\", created_at AS \"createdAt\", updated_at AS \"updatedAt\", next_retry_at AS \"nextRetryAt\" FROM wms_exception_queue ORDER BY id")
     List<Map<String, Object>> listExceptionQueue();
-    @Insert("INSERT INTO wms_exception_queue (id, event_id, topic, event_type, payload, error, status, retry_count, created_at) VALUES (#{m.id}, #{m.eventId}, #{m.topic}, #{m.eventType}, #{m.payload}, #{m.error}, #{m.status}, #{m.retryCount}, #{m.createdAt})")
+    @Insert("INSERT INTO wms_exception_queue (id, event_id, topic, event_type, payload, error, status, retry_count, created_at, updated_at, next_retry_at) VALUES (#{m.id}, #{m.eventId}, #{m.topic}, #{m.eventType}, #{m.payload}, #{m.error}, #{m.status}, #{m.retryCount}, #{m.createdAt}, #{m.updatedAt}, #{m.nextRetryAt})")
     int insertExceptionQueue(@Param("m") Map<String, Object> m);
-    @Update("UPDATE wms_exception_queue SET event_id=#{m.eventId}, topic=#{m.topic}, event_type=#{m.eventType}, payload=#{m.payload}, error=#{m.error}, status=#{m.status}, retry_count=#{m.retryCount}, created_at=#{m.createdAt} WHERE id=#{m.id}")
+    @Update("UPDATE wms_exception_queue SET event_id=#{m.eventId}, topic=#{m.topic}, event_type=#{m.eventType}, payload=#{m.payload}, error=#{m.error}, status=#{m.status}, retry_count=#{m.retryCount}, created_at=#{m.createdAt}, updated_at=#{m.updatedAt}, next_retry_at=#{m.nextRetryAt} WHERE id=#{m.id}")
     int updateExceptionQueue(@Param("m") Map<String, Object> m);
     @Delete("DELETE FROM wms_exception_queue WHERE id=#{id}")
     int deleteExceptionQueue(@Param("id") long id);

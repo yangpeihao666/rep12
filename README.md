@@ -87,7 +87,7 @@ Kafka（默认关；关时 Outbox 只落库、入站走模拟入口同一处理�
 export WMS_KAFKA_ENABLED=true
 export WMS_KAFKA_BOOTSTRAP=localhost:9092
 # topic 可改：WMS_KAFKA_WMS_TOPIC=wms-events（出站）
-#             WMS_KAFKA_INBOUND_TOPIC=inbound-events / WMS_KAFKA_OUTBOUND_TOPIC=outbound-events（入站）
+#             入站消费 inventory-events/production-events/requisition-events/supplier-events（见文末联动补强）
 # 作业参数：WMS_WAVE_MAX_ORDERS=10 WMS_EXPIRY_WARN_DAYS=7 WMS_WHOLE_CASE_THRESHOLD=24
 ```
 
@@ -127,3 +127,26 @@ WMS 本地须预置同名只读档案，见设计说明遗留）。
   FEFO、盘点、状态机、事件契约、权限、遗留
 - [schema.sql](docs/schema.sql)：Oracle 建表与种子要点（与后端 Mapper
   表名/列名对齐）
+
+
+## 八系统联动补强（2026-12-27，本地）
+
+- **入站改消费现有事件**（不再订阅 inbound-events/outbound-events）：
+  ERP `inventory-events` 的 `PURCHASE_RECEIVED`、MES `production-events` 的
+  `WORK_ORDER_COMPLETED` 生成入库任务；订货 `requisition-events` 的
+  `REQUISITION_APPROVED` 生成出库单并立即组波次下发拣货指令；
+  `supplier-events` 的 `ASN_CREATED` 生成 `PREORDER` 收货预告/预约单
+  （带 supplierCode/poNumber/预计到货/lines 批次效期）。
+  无关事件（LOW_STOCK/REQUISITION_SHIPPED 等）登记 IGNORED 直接忽略，不进异常队列。
+- **统一信封**：顶层 `eventId/contractVersion/eventType/aggregateId/aggregateVersion/occurredAt/payload`，
+  消费兼容 payload 旧位置；缺 eventId 确定性派生、无聚合键拒绝入异常、禁止随机；
+  幂等先登记 processed_event 唯一键（PROCESSING）再处理，FAILED 可重投。
+- **作业事件明细化**：`PUTAWAY_COMPLETED`/`PICKING_COMPLETED` 带行级明细
+  （物料/批次/数量/库位）；新增 `BATCH_UNFROZEN`（与 BATCH_FROZEN 同为明细结构）；
+  `COLLECTION_COMPLETED` 按出库单逐单发布，payload 顶层带 storeCode 与
+  sourceRef/requisitionNumber/outboundCode 配送单关联键、totalQty/totalWeightKg/zones，供 TMS 建单。
+- **可靠性**：Kafka ack-mode manual；Outbox 分区键改 aggregateId；发布指数退避封顶、
+  超限 DEAD 死信、`POST /api/integration/outbox/{id}/replay` 重放；解析失败入异常队列；
+  异常每 5 分钟自动重试（退避+上限）；`GET /api/integration/health/backlog` 积压健康端点。
+- **建库**：存量库执行 `docs/linkage-schema.sql`（入库单 ASN 字段、出库单来源关联、
+  Outbox 聚合/退避列、processed_event 状态列、异常退避列）。

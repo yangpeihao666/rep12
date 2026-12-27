@@ -59,9 +59,11 @@ java -jar target/sky-wms-1.0-SNAPSHOT.jar
 
 ## 联动
 
-- 入站（Kafka 开关 `WMS_KAFKA_ENABLED` 默认关）：`inbound-events`
-  （PURCHASE_ARRIVAL/FINISHED_GOODS→入库单）、`outbound-events`
-  （OUTBOUND_ORDER/REQUISITION→出库单）。`POST /api/integration/simulate` 同处理链。
+- 入站（Kafka 开关 `WMS_KAFKA_ENABLED` 默认关）：`inventory-events`
+  PURCHASE_RECEIVED、`production-events` WORK_ORDER_COMPLETED→入库单；
+  `requisition-events` REQUISITION_APPROVED→出库单+波次；
+  `supplier-events` ASN_CREATED→PREORDER 预告单；无关事件 IGNORED。
+  `POST /api/integration/simulate` 同处理链。详见设计说明文末联动补强。
   eventId 幂等（processed_event 去重，重复返回 DUPLICATE），失败进异常队列可重试。
 - 出站 Outbox 落库 `wms-events`：PUTAWAY_COMPLETED / PICKING_COMPLETED /
   STOCKTAKE_DIFF / BATCH_FROZEN / COLLECTION_COMPLETED；Kafka 开时定时发送置 SENT，
