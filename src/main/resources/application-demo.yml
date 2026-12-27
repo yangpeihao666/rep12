@@ -1,0 +1,19 @@
+# demo profile：无 Oracle/Kafka 冒烟启动。内存仓储（InMemoryWmsMapper）+相对日期种子，
+# 数据重启即重置，仅本地演示/前端联调。用法：--spring.profiles.active=demo
+spring:
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+      - com.alibaba.druid.spring.boot.autoconfigure.DruidDataSourceAutoConfigure
+      - org.mybatis.spring.boot.autoconfigure.MybatisAutoConfiguration
+      - com.github.pagehelper.autoconfigure.PageHelperAutoConfiguration
+      - org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration
+sky:
+  wms:
+    jwt:
+      # 仅 demo 的固定密钥（生产走 WMS_JWT_SECRET 环境变量，缺省拒绝启动）
+      secret: demo-only-wms-jwt-secret-change-in-prod
+    oidc:
+      enabled: false
+    kafka:
+      enabled: false

@@ -1,0 +1,58 @@
+# 仓储作业 WMS 配置。密钥全部走环境变量，缺省只给非敏感项（端口/开关/作业参数）。
+# 无 Oracle 冒烟：--spring.profiles.active=demo（内存仓储+种子，见 application-demo.yml）
+server:
+  # 8087：订货 8080 / ERP 8081 / 财务 8082 / 门户 8083 / MES 8084 / HR 8085 / TMS 8086，同机联调不冲突
+  port: ${WMS_PORT:8087}
+spring:
+  application:
+    name: sky-wms
+  datasource:
+    driver-class-name: oracle.jdbc.OracleDriver
+    url: ${WMS_DB_URL:jdbc:oracle:thin:@localhost:1521/FREEPDB1}
+    username: ${WMS_DB_USERNAME:sky_wms}
+    password: ${WMS_DB_PASSWORD:}
+    type: com.alibaba.druid.pool.DruidDataSource
+  kafka:
+    bootstrap-servers: ${WMS_KAFKA_BOOTSTRAP:localhost:9092}
+    consumer:
+      group-id: sky-wms
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+    producer:
+      acks: all
+mybatis:
+  configuration:
+    map-underscore-to-camel-case: true
+pagehelper:
+  helper-dialect: oracle
+  reasonable: true
+sky:
+  wms:
+    jwt:
+      # 必须环境变量注入长随机串；为空启动报错，防默认密钥裸奔（demo profile 除外）
+      secret: ${WMS_JWT_SECRET:}
+      ttl-millis: ${WMS_JWT_TTL_MILLIS:7200000}
+    oidc:
+      # 集团统一登录（Keycloak realm sky-group）：默认关，关时只认本地 JWT；
+      # 开启后本地账密与统一登录并行，有效角色=本地与令牌取低，未建档拒绝。
+      enabled: ${WMS_OIDC_ENABLED:${OIDC_ENABLED:false}}
+      issuer-uri: ${WMS_OIDC_ISSUER_URI:${OIDC_ISSUER_URI:}}
+      jwks-uri: ${WMS_OIDC_JWKS_URI:${OIDC_JWKS_URI:}}
+      client-id: ${WMS_OIDC_CLIENT_ID:${OIDC_CLIENT_ID:wms}}
+      audience: ${WMS_OIDC_AUDIENCE:${OIDC_AUDIENCE:}}
+    kafka:
+      # 默认关：无 Kafka 也能启动演示（/api/integration/simulate 走同一处理链，Outbox 只落库）
+      enabled: ${WMS_KAFKA_ENABLED:false}
+      # 出站 wms-events；入站消费 ERP 采购/MES 完工（inbound-events）与订货出库指令（outbound-events）
+      wms-topic: ${WMS_KAFKA_WMS_TOPIC:wms-events}
+      inbound-topic: ${WMS_KAFKA_INBOUND_TOPIC:inbound-events}
+      outbound-topic: ${WMS_KAFKA_OUTBOUND_TOPIC:outbound-events}
+    ops:
+      # 波次单波订单上限（按门店线路+时段组波，超限拆波）；效期预警提前天数；整箱拣货阈值（件）
+      wave-max-orders: ${WMS_WAVE_MAX_ORDERS:10}
+      expiry-warn-days: ${WMS_EXPIRY_WARN_DAYS:7}
+      whole-case-threshold: ${WMS_WHOLE_CASE_THRESHOLD:24}
+    admin-bootstrap:
+      # 首次启动初始化管理员：仅库中无 warehouse-admin 且两变量都设置时创建
+      username: ${WMS_ADMIN_USERNAME:}
+      password: ${WMS_ADMIN_PASSWORD:}
